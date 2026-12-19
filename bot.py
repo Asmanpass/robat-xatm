@@ -186,8 +186,15 @@ async def send_midnight_prayer_times(context: ContextTypes.DEFAULT_TYPE):
 
     try:
         await context.bot.send_photo(chat_id=GROUP_ID, photo=selected_photo_url, caption=msg, parse_mode="HTML")
-    except:
-        await context.bot.send_message(chat_id=GROUP_ID, text=msg, parse_mode="HTML")
+        print("Night photo sent successfully")
+    except Exception as e_photo:
+        print("Night send_photo error:", e_photo)
+        try:
+            await context.bot.send_message(chat_id=GROUP_ID, text=msg, parse_mode="HTML")
+            print("Night fallback message sent successfully")
+        except Exception as e_msg:
+            print("Night send_message error:", e_msg)
+            raise
 
 async def send_morning_date_message(context: ContextTypes.DEFAULT_TYPE):
     tehran_tz = pytz.timezone('Asia/Tehran')
@@ -209,11 +216,12 @@ async def send_morning_date_message(context: ContextTypes.DEFAULT_TYPE):
     date_lunar = ""
     try:
         g_date = now_tehran.strftime("%d-%m-%Y")
-        res = requests.get(f"http://api.aladhan.com/v1/gToH?date={g_date}", timeout=5).json()
+        res = requests.get(f"https://api.aladhan.com/v1/gToH?date={g_date}", timeout=5).json()
         hijri = res['data']['hijri']
         h_month_num = int(hijri['month']['number'])
         date_lunar = f"{to_persian_num(hijri['day'])} {hijri_months.get(h_month_num, '')} {to_persian_num(hijri['year'])} هـ.ق"
-    except:
+    except Exception as e_hijri:
+        print("Hijri API error:", e_hijri)
         date_lunar = "مانگی کۆچی"
 
     is_friday = now_tehran.weekday() == 4 
@@ -253,8 +261,15 @@ async def send_morning_date_message(context: ContextTypes.DEFAULT_TYPE):
 
     try:
         await context.bot.send_photo(chat_id=GROUP_ID, photo=selected_photo_url, caption=caption, parse_mode="HTML")
-    except:
-        await context.bot.send_message(chat_id=GROUP_ID, text=caption, parse_mode="HTML")
+        print("Morning photo sent successfully")
+    except Exception as e_photo:
+        print("Morning send_photo error:", e_photo)
+        try:
+            await context.bot.send_message(chat_id=GROUP_ID, text=caption, parse_mode="HTML")
+            print("Morning fallback message sent successfully")
+        except Exception as e_msg:
+            print("Morning send_message error:", e_msg)
+            raise
 
 # ==========================================
 # توابع اصلی ربات و دکمه‌ها
@@ -318,14 +333,20 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def test_night_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await log_action(update.effective_user, "ربات: تست پیام نیمه‌شب")
     await update.message.reply_text("⏳ در حال اجرای تست پیام نیمه‌شب (ارسال به گروه)...")
-    await send_midnight_prayer_times(context)
-    await update.message.reply_text("✅ پیام نیمه‌شب با موفقیت به کانال/گروه ارسال شد.")
+    try:
+        await send_midnight_prayer_times(context)
+        await update.message.reply_text("✅ دستور تست نیمه‌شب اجرا شد (وضعیت کانال را چک کنید).")
+    except Exception as e:
+        await update.message.reply_text(f"❌ خطا در تست نیمه‌شب: {e}")
 
 async def test_morning_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await log_action(update.effective_user, "ربات: تست پیام صبحگاهی")
     await update.message.reply_text("⏳ در حال اجرای تست پیام صبحگاهی (ارسال به گروه)...")
-    await send_morning_date_message(context)
-    await update.message.reply_text("✅ پیام صبحگاهی با موفقیت به کانال/گروه ارسال شد.")
+    try:
+        await send_morning_date_message(context)
+        await update.message.reply_text("✅ دستور تست صبحگاهی اجرا شد (وضعیت کانال را چک کنید).")
+    except Exception as e:
+        await update.message.reply_text(f"❌ خطا در تست صبحگاهی: {e}")
 
 # ==========================================
 # اجرای اصلی ربات
