@@ -33,7 +33,7 @@ TOKEN = os.environ.get("BOT_TOKEN")
  
 GROUP_ID = "@quran_bane" 
 
-GOOGLE_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbyk4NBwuxnyZ5Ku1nQ7Qa3X6ty3pjZcIeUTwWFnr_pCXFBU6xXpNrMICHeBVC2wBWBk/exec"
+GOOGLE_WEB_APP_URL = "https://script.google.com/macros/s/AKfycbw421hMt0_9zQIoOp_7bF5J8eLMZsAkQ3GGNEhjQab2y_xsxIFTmVZSogyTB-V5AevWbg/exec"
 
 # لینک دیتابیس آمارگیر جدید (برای ثبت کلیک‌ها و بازدیدها در شیت Logs)
 LOG_URL = "https://script.google.com/macros/s/AKfycbwz9ya2jZnD6kaFtcy1hJuZE8Lyz9_fSTGlc7AvYCar868pE3M6UcUTaVVJRF_DR2SHSQ/exec"
@@ -78,14 +78,38 @@ def to_persian_num(num_str):
 def get_sheet_data():
     try:
         no_cache_url = f"{GOOGLE_WEB_APP_URL}?t={int(time.time())}"
-        res = requests.get(no_cache_url, timeout=5)
+        res = requests.get(no_cache_url, timeout=10)
         if res.status_code == 200: return res.json()
     except Exception as e:
         print("Error fetching sheet:", e)
     return None
 
+def calculate_juz(start_date_str, now_tehran):
+    """جزء هفته، دقیقاً مثل مینی‌اپ: دو ساعت بعد از اذان عشای چهارشنبه به جزء بعد می‌رود"""
+    tehran_tz = pytz.timezone('Asia/Tehran')
+    text = str(start_date_str)
+    if "T" in text:
+        # گوگل تاریخ را به وقت جهانی می‌فرستد؛ اول به وقت تهران برمی‌گردد
+        start_utc = datetime.datetime.strptime(text.split(".")[0].rstrip("Z"), "%Y-%m-%dT%H:%M:%S")
+        start_date = pytz.utc.localize(start_utc).astimezone(tehran_tz).date()
+    else:
+        start_date = datetime.datetime.strptime(text, "%Y-%m-%d").date()
+
+    wednesday = now_tehran.date() + datetime.timedelta(days=(2 - now_tehran.weekday()) % 7)
+    shamsi = jdatetime.date.fromgregorian(date=wednesday)
+    hour, minute = map(int, YEAR_TIMES[str(shamsi.month)][str(shamsi.day)][5].split(":"))
+    if hour < 12: hour += 12
+    isha = tehran_tz.localize(datetime.datetime.combine(wednesday, datetime.time(hour, minute)))
+    if now_tehran >= isha + datetime.timedelta(hours=2):
+        wednesday += datetime.timedelta(days=7)
+
+    weeks = max(0, round((wednesday - start_date).days / 7))
+    return (weeks % 30) + 1
+
 def get_dynamic_location_message():
     data = get_sheet_data()
+    if not data:
+        return "<b>⚠️ ببوورە، لە ئێستادا زانیارییەکان بەردەست نین. تکایە کەمێکی تر هەوڵ بدەرەوە.</b>"
     mosque_name = "مزگەوتی دیاریکراو"
     final_juz = 1
     if data:
@@ -97,24 +121,8 @@ def get_dynamic_location_message():
             except: pass
         elif start_date_str:
             try:
-                # ۱. تنظیم زمان دقیق به افق تهران
-                tehran_tz = pytz.timezone('Asia/Tehran')
-                now_tehran = datetime.datetime.now(tehran_tz)
-                
-                # ۲. استخراج تاریخ‌ها
-                start_date = datetime.datetime.strptime(str(start_date_str).split("T")[0], "%Y-%m-%d").date()
-                now_date = now_tehran.date()
-                
-                # ۳. محاسبه اختلاف روزها
-                diff_days = (now_date - start_date).days
-                
-                # ۴. ترفند تغییر روز: با اضافه کردن ۶ روز، پرش هفته دقیقاً در روز پنجشنبه اتفاق می‌افتد
-                if diff_days >= 0:
-                    diff_weeks = (diff_days + 6) // 7
-                else:
-                    diff_weeks = 0
-                    
-                final_juz = (diff_weeks % 30) + 1
+                now_tehran = datetime.datetime.now(pytz.timezone('Asia/Tehran'))
+                final_juz = calculate_juz(start_date_str, now_tehran)
             except: pass
 
     kurdish_ordinals = ['یەکەم', 'دووهەم', 'سێیەم', 'چوارەم', 'پێنجەم', 'شەشەم', 'حەوتەم', 'هەشتەم', 'نۆیەم', 'دەیەم', 'یانزەیەم', 'دوانزەیەم', 'سیانزەیەم', 'چواردەیەم', 'پازدەیەم', 'شازدەیەم', 'حەڤدەیەم', 'هەژدەیەم', 'نۆزدەیەم', 'بیستەم', 'بیست و یەکەم', 'بیست و دووهەم', 'بیست و سێیەم', 'بیست و چوارەم', 'بیست و پێنجەم', 'بیست و شەشەم', 'بیست و حەوتەم', 'بیست و هەشتەم', 'بیست و نۆیەم', 'سییەم']
