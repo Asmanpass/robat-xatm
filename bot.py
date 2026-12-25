@@ -30,6 +30,9 @@ def keep_alive():
 # تنظیمات اصلی ربات
 # ==========================================
 TOKEN = os.environ.get("BOT_TOKEN")
+
+# شناسه‌ی عددی تلگرام مدیر (در تنظیمات Render). تا وقتی وارد نشده، دستورات تست برای همه بسته است
+ADMIN_ID = os.environ.get("ADMIN_ID", "").strip()
  
 GROUP_ID = "@quran_bane" 
 
@@ -338,7 +341,12 @@ async def button_handler(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # ==========================================
 # دستورات تست مخفی برای ادمین
 # ==========================================
+def is_admin(update):
+    user = update.effective_user
+    return bool(ADMIN_ID) and user is not None and str(user.id) == ADMIN_ID
+
 async def test_night_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_admin(update): return
     await log_action(update.effective_user, "ربات: تست پیام نیمه‌شب")
     await update.message.reply_text("⏳ در حال اجرای تست پیام نیمه‌شب (ارسال به گروه)...")
     try:
@@ -348,6 +356,7 @@ async def test_night_command(update: Update, context: ContextTypes.DEFAULT_TYPE)
         await update.message.reply_text(f"❌ خطا در تست نیمه‌شب: {e}")
 
 async def test_morning_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_admin(update): return
     await log_action(update.effective_user, "ربات: تست پیام صبحگاهی")
     await update.message.reply_text("⏳ در حال اجرای تست پیام صبحگاهی (ارسال به گروه)...")
     try:
